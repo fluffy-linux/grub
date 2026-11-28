@@ -1,4 +1,4 @@
-#! /bin/sh
+#!/sw/bash/bin/bash
 set -e
 
 # Generate grub.cfg by inspecting /boot contents.

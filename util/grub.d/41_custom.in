@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/bash
 cat <<EOF
 if [ -f  \${config_directory}/custom.cfg ]; then
   source \${config_directory}/custom.cfg
