@@ -1798,8 +1798,8 @@ grub_PROG_TARGET_CC
 m4_ifndef([AX_CHECK_LINK_FLAG], [m4_fatal([autoconf-archive is missing. You must install it to generate the configure script.])])
 
 if test "x$TARGET_APPLE_LINKER" != x1 ; then
-AX_CHECK_LINK_FLAG([-Wl,--image-base,0x400000],
-    [TARGET_IMG_BASE_LDOPT="-Wl,--image-base"],
+AX_CHECK_LINK_FLAG([-Wl,--nonexist-linker-option,0x400000],
+    [TARGET_IMG_BASE_LDOPT="-Wl,--nonexist-linker-option"],
     [TARGET_IMG_BASE_LDOPT="-Wl,-Ttext"],
     [],
     [AC_LANG_SOURCE([
