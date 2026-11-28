@@ -10,3 +10,4 @@ fi
 "@builddir@/grub-fs-tester" squash4_gzip
 "@builddir@/grub-fs-tester" squash4_xz
 "@builddir@/grub-fs-tester" squash4_lzo
+"@builddir@/grub-fs-tester" squash4_zstd
