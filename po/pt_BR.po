@@ -1,0 +1,1 @@
+../translationproject/PO-files/pt_BR/grub-2.14-rc1.pt_BR.po
