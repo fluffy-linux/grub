@@ -32,9 +32,6 @@
 #include "xz.h"
 #include "xz_stream.h"
 
-#define ZSTD_STATIC_LINKING_ONLY
-#include <zstd.h>
-
 GRUB_MOD_LICENSE ("GPLv3+");
 
 /*
@@ -187,7 +184,6 @@ enum
     COMPRESSION_ZLIB = 1,
     COMPRESSION_LZO = 3,
     COMPRESSION_XZ = 4,
-    COMPRESSION_ZSTD = 6,
   };
 
 
@@ -207,7 +203,6 @@ struct grub_squash_data
 			      struct grub_squash_data *data);
   struct xz_dec *xzdec;
   char *xzbuf;
-  ZSTD_DCtx *zstd_dctx;
 };
 
 struct grub_fshelp_node
@@ -320,67 +315,6 @@ lzo_decompress (char *inbuf, grub_size_t insize, grub_off_t off,
       grub_free (udata);
       return -1;
     }
-  grub_memcpy (outbuf, udata + off, len);
-  grub_free (udata);
-  return len;
-}
-
-
-static void *
-grub_squash_zstd_malloc (void *state __attribute__((unused)), size_t size)
-{
-  return grub_malloc (size);
-}
-
-static void
-grub_squash_zstd_free (void *state __attribute__((unused)), void *address)
-{
-  grub_free (address);
-}
-
-static ZSTD_customMem
-grub_squash_zstd_allocator (void)
-{
-  ZSTD_customMem allocator;
-
-  allocator.customAlloc = &grub_squash_zstd_malloc;
-  allocator.customFree = &grub_squash_zstd_free;
-  allocator.opaque = NULL;
-
-  return allocator;
-}
-
-static grub_ssize_t
-zstd_decompress (char *inbuf, grub_size_t insize, grub_off_t off,
-		 char *outbuf, grub_size_t len, struct grub_squash_data *data)
-{
-  grub_size_t usize = data->blksz;
-  char *udata;
-  grub_size_t zstd_ret;
-
-  if (usize < 8192)
-    usize = 8192;
-
-  udata = grub_malloc (usize);
-  if (!udata)
-    return -1;
-
-  insize = ZSTD_findFrameCompressedSize (inbuf, insize);
-  if (ZSTD_isError (insize))
-    {
-      grub_error (GRUB_ERR_BAD_COMPRESSED_DATA, "zstd data corrupted");
-      grub_free (udata);
-      return -1;
-    }
-
-  zstd_ret = ZSTD_decompressDCtx (data->zstd_dctx, udata, usize, inbuf, insize);
-  if (ZSTD_isError (zstd_ret))
-    {
-      grub_error (GRUB_ERR_BAD_FS, "incorrect zstd compressed chunk");
-      grub_free (udata);
-      return -1;
-    }
-
   grub_memcpy (outbuf, udata + off, len);
   grub_free (udata);
   return len;
@@ -503,16 +437,6 @@ squash_mount (grub_disk_t disk)
 	{
 	  grub_free (data->xzbuf);
 	  grub_free (data);
-	  return NULL;
-	}
-      break;
-    case grub_cpu_to_le16_compile_time (COMPRESSION_ZSTD):
-      data->decompress = zstd_decompress;
-      data->zstd_dctx = ZSTD_createDCtx_advanced (grub_squash_zstd_allocator ());
-      if (!data->zstd_dctx)
-	{
-	  grub_free (data);
-	  grub_error (GRUB_ERR_OUT_OF_MEMORY, "failed to create zstd context");
 	  return NULL;
 	}
       break;
@@ -747,8 +671,6 @@ squash_unmount (struct grub_squash_data *data)
 {
   if (data->xzdec)
     xz_dec_end (data->xzdec);
-  if (data->zstd_dctx)
-    ZSTD_freeDCtx (data->zstd_dctx);
   grub_free (data->xzbuf);
   grub_free (data->ino.cumulated_block_sizes);
   grub_free (data->ino.block_sizes);
